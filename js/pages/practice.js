@@ -90,6 +90,17 @@ var Practice = {
     });
   },
 
+  // AI 建議 → 畫面上的段落（空的段落不顯示）
+  adviceSections: function (a) {
+    var day = function (x) { return Practice.barLabel(x.day) + '：' + x.comment; };
+    return [
+      { title: '做得好的地方', items: a.strengths.map(day) },
+      { title: '理由和實際走勢的落差', items: a.gaps.map(day) },
+      { title: '操作習慣上的問題', items: a.habits },
+      { title: '下一局可以試的事', items: a.next_steps }
+    ].filter(function (s) { return s.items.length > 0; });
+  },
+
   // ---- 畫面 ----
 
   el: function (tag, text, cls) {
@@ -466,6 +477,9 @@ var Practice = {
     }
     root.appendChild(tableBox);
 
+    root.appendChild(mk('h3', 'AI 分析建議'));
+    root.appendChild(Practice.adviceBox(review));
+
     root.appendChild(mk('h3', '整局檢討'));
     var form = mk('form', '', 'practice-form');
     var note = mk('textarea');
@@ -498,6 +512,49 @@ var Practice = {
     back.type = 'button';
     back.addEventListener('click', Practice.showLobby);
     root.appendChild(back);
+  },
+
+  // 回顧頁的 AI 區塊：分析過就直接顯示，否則給一顆按鈕
+  adviceBox: function (review) {
+    var mk = Practice.el;
+    var box = mk('div', '', 'practice-advice');
+    var show = function (saved) {
+      box.textContent = '';
+      box.appendChild(mk('p', saved.advice.summary, 'advice-summary'));
+      Practice.adviceSections(saved.advice).forEach(function (sec) {
+        box.appendChild(mk('h4', sec.title));
+        var ul = mk('ul');
+        sec.items.forEach(function (t) { ul.appendChild(mk('li', t)); });
+        box.appendChild(ul);
+      });
+      box.appendChild(mk('p', '由 ' + saved.model + ' 於 ' + saved.created_at + ' 產生。內容可能有錯，只供檢討練習，不是投資建議。', 'bench-note'));
+    };
+    if (review.advice) { show(review.advice); return box; }
+    if (review.steps.length === 0) {
+      box.appendChild(mk('p', '這局沒有任何決定，無法分析', 'empty'));
+      return box;
+    }
+    var btn = mk('button', '請 AI 分析這局');
+    btn.type = 'button';
+    var msg = mk('p', '', 'error');
+    msg.setAttribute('role', 'status');
+    var hint = mk('p', '會把這局的股票、行情、你的動作與理由送給 Google Gemini；免費方案的內容可能被 Google 用來改進產品。', 'bench-note');
+    [hint, btn, msg].forEach(function (n) { box.appendChild(n); });
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      msg.className = 'empty';
+      msg.textContent = '分析中，可能要幾分鐘；完成後會保存，之後打開這局就看得到。';
+      Api.call('practiceAdvice', { game_id: review.game_id }).then(function (r) {
+        App.showPerf(null, r.roundTripMs);
+        show(r.data);
+      }).catch(function (err) {
+        btn.disabled = false;
+        msg.className = 'error';
+        msg.textContent = (err && err.message) || 'AI 分析失敗，請再試一次';
+        App.showError(err);
+      });
+    });
+    return box;
   }
 };
 if (typeof App !== 'undefined') App.registerPage('practice', Practice);
