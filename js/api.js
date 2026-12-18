@@ -34,6 +34,18 @@ var Api = {
       return r.data;
     });
   },
+  // 單一登入：發一張短效、單次的通行券（給 Streamlit 換登入用）
+  issueTicket: function () {
+    return Api.call('issueTicket').then(function (r) { return r.data.ticket; });
+  },
+  // 用通行券換全新的 token；成功時存入 sessionStorage，與 login 相同
+  redeemTicket: function (ticket) {
+    return Api.call('redeemTicket', { ticket: ticket }).then(function (r) {
+      sessionStorage.setItem('tsdb_token', r.data.token);
+      sessionStorage.setItem('tsdb_user', JSON.stringify(r.data.user));
+      return r.data;
+    });
+  },
   logout: function () {
     return Api.call('logout').catch(function () {}).then(function () {
       sessionStorage.removeItem('tsdb_token');
