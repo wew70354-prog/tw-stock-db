@@ -86,6 +86,14 @@ var App = {
       App.showError({ message: '請允許此網站開啟彈出視窗' });
       return Promise.resolve();
     }
+    // 先在新分頁顯示載入畫面（寫入失敗不影響後面的導向）
+    try {
+      if (typeof Loader !== 'undefined') {
+        w.document.open();
+        w.document.write(Loader.pageHtml('正在前往新聞情緒分析'));
+        w.document.close();
+      }
+    } catch (e) { /* 忽略 */ }
     return Api.issueTicket().then(function (ticket) {
       w.location.href = App.sentimentLink(APP_CONFIG.SENTIMENT_URL, ticket);
     }).catch(function (e) {
